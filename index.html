@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>3D迷路ゲーム 完全版</title>
+<style>
+body{margin:0;overflow:hidden;background:#87CEEB;font-family:sans-serif;}
+canvas{display:block;}
+#ui{position:absolute;top:10px;left:10px;color:white;font-size:20px;z-index:10;}
+#msg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+color:white;font-size:30px;text-align:center;display:none;z-index:10;}
+#start{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+padding:20px 40px;font-size:24px;cursor:pointer;background:#4caf50;color:white;border:none;border-radius:10px;z-index:10;}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/controls/PointerLockControls.js"></script>
+</head>
+<body>
+
+<div id="ui">残り時間: <span id="time">180</span></div>
+<div id="msg"></div>
+<button id="start">クリックしてスタート</button>
+
+<script>
+// Scene
+let scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87CEEB);
+scene.fog=new THREE.FogExp2(0x87CEEB,0.02);
+
+let camera=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,0.1,1000);
+let renderer=new THREE.WebGLRenderer();
+renderer.setSize(window.innerWidth,window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// Controls
+let controls=new THREE.PointerLockControls(camera,document.body);
+document.getElementById("start").onclick=function(){
+  controls.lock();
+  this.style.display="none";
+};
+scene.add(controls.getObject());
+
+// Light
+scene.add(new THREE.HemisphereLight(0xffffff,0x444444));
+
+// Floor
+let floor=new THREE.Mesh(new THREE.PlaneGeometry(50,50),new THREE.MeshStandardMaterial({color:0x888888}));
+floor.rotation.x=-Math.PI/2;
+scene.add(floor);
+
+// Maze
+let wallGeo=new THREE.BoxGeometry(3,3,3);
+let wallMat=new THREE.MeshStandardMaterial({color:0x555555});
+const maze=[
+[1,1,1,1,1,1,1],
+[1,0,0,0,0,0,1],
+[1,0,1,1,1,0,1],
+[1,0,1,0,1,0,1],
+[1,0,1,0,0,0,1],
+[1,0,0,0,1,0,1],
+[1,1,1,1,1,1,1]
+];
+for(let z=0;z<maze.length;z++){
+  for(let x=0;x<maze[z].length;x++){
+    if(maze[z][x]){
+      let w=new THREE.Mesh(wallGeo,wallMat);
+      w.position.set(x*3,1.5,z*3);
+      scene.add(w);
+    }
+  }
+}
+
+// Goal
+let goal=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0x00ff00}));
+goal.position.set(15,0.5,15);
+scene.add(goal);
+
+// Player
+controls.getObject().position.set(3,1.5,3);
+
+// Centaur
+let centaur=new THREE.Mesh(new THREE.BoxGeometry(1.5,2,1),new THREE.MeshStandardMaterial({color:0xaa0000}));
+centaur.position.set(15,1,3);
+scene.add(centaur);
+centaur.visible=false;
+
+// Movement
+let keys={};
+document.addEventListener("keydown",e=>keys[e.key]=true);
+document.addEventListener("keyup",e=>keys[e.key]=false);
+function move(){let s=0.08;if(keys["w"])controls.moveForward(s);if(keys["s"])controls.moveForward(-s);if(keys["a"])controls.moveRight(-s);if(keys["d"])controls.moveRight(s);}
+
+// Timer
+let time=180;
+document.getElementById("time").textContent=time;
+let chase=false;
+setInterval(()=>{
+  if(time>0){time--;document.getElementById("time").textContent=time;}
+  if(time<=0 && !chase){chase=true;centaur.visible=true;}
+},1000);
+
+// Animate
+function animate(){
+  requestAnimationFrame(animate);
+  move();
+  let player=controls.getObject().position;
+
+  // Centaur chase
+  if(chase){
+    let dir=new THREE.Vector3().subVectors(player,centaur.position).normalize();
+    centaur.position.add(dir.multiplyScalar(0.04));
+    if(centaur.position.distanceTo(player)<1){
+      document.getElementById("msg").style.display="block";
+      document.getElementById("msg").innerHTML="ケンタウルスに捕まった…<br>GAME OVER";
+    }
+  }
+
+  // Goal check
+  if(player.distanceTo(goal.position)<1){
+    document.getElementById("msg").style.display="block";
+    document.getElementById("msg").innerHTML="迷路を抜けた！<br>目の前に街が広がっている…";
+  }
+
+  renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
